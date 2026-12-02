@@ -50,6 +50,8 @@ static TPClientController * _defaultClientController = nil;
 
 @end
 
+#define MAX_PENDING_EVENT_MESSAGES 60
+
 @implementation TPClientController
 
 + (TPClientController*)defaultController
@@ -589,7 +591,17 @@ void TPSleepCallback(void * refCon, io_service_t service, natural_t messageType,
 - (void)gotEventWithEventData:(NSData*)eventData
 {
 	//DebugLog(@"got event with event data (%d)", [eventData length]);
-	[[self currentConnection] sendMessage:[TPMessage messageWithType:TPEventMsgType andData:eventData]];
+	TPNetworkConnection * connection = [self currentConnection];
+	
+	/* This runs inside the event tap, which holds up all local input until it returns:
+	   never block it on the network, and stop control if the remote host stops draining events */
+	if([connection pendingAsynchronousMessagesCount] >= MAX_PENDING_EVENT_MESSAGES) {
+		NSLog(@"connection to %@ stalled, stopping control", [[connection connectedHost] computerName]);
+		[self stopControl];
+		return;
+	}
+	
+	[connection sendMessageAsynchronously:[TPMessage messageWithType:TPEventMsgType andData:eventData]];
 }
 
 - (void)gotEmergencyStopEvent

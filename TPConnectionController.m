@@ -292,6 +292,10 @@ static NSSound * _switchSound = nil;
 
 - (void)connectionDisconnected:(TPNetworkConnection*)connection
 {
+	if(connection != _currentConnection) {
+		return;
+	}
+	
 	DebugLog(@"connection broken - disconnecting");
 	[self stopControl];
 }

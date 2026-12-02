@@ -44,6 +44,10 @@
 - (void)disconnect;
 - (BOOL)sendMessage:(TPMessage*)message;
 
+/* Sends on a background queue so the caller never blocks on the network */
+- (void)sendMessageAsynchronously:(TPMessage*)message;
+@property (nonatomic, readonly) NSUInteger pendingAsynchronousMessagesCount;
+
 @end
 
 @interface NSObject (TPNetworkConnection_delegate)

@@ -126,6 +126,18 @@ static void _cfsocketCallback(CFSocketRef inCFSocketRef, CFSocketCallBackType in
 			return;
 		}
 		
+		/* Control connections must never block forever on a stalled peer */
+		struct timeval sendTimeout = {0, 0};
+		if(noDelay) {
+			sendTimeout.tv_sec = (time_t)SEND_TIMEOUT;
+		}
+		result = setsockopt(CFSocketGetNative(_cfSocket), SOL_SOCKET, SO_SNDTIMEO, &sendTimeout, sizeof(sendTimeout));
+		if(result < 0) {
+			DebugLog(@"error setting send timeout");
+			[_lock unlock];
+			return;
+		}
+		
 		if(noDelay) {
 			socketOptionFlag = IPTOS_LOWDELAY | IPTOS_THROUGHPUT;
 			int result = setsockopt(CFSocketGetNative(_cfSocket), IPPROTO_IP, IP_TOS, &socketOptionFlag, sizeof(socketOptionFlag));
@@ -466,20 +478,26 @@ static void _cfsocketCallback(CFSocketRef inCFSocketRef, CFSocketCallBackType in
     SInt32 datalen = CFDataGetLength(data);
 	
 	size = send(sock, dataptr, datalen, 0);
+	int sendError = (size < 0) ? errno : 0;
 	while(size < datalen && retries--) {
+		if(size < 0 && sendError != EINTR) {
+			/* EAGAIN means the send timeout expired: the peer stopped reading */
+			break;
+		}
 		DebugLog(@"retrying send, sent size: %d", size);
 		if(size > 0) {
 			dataptr += size;
 			datalen -= size;
 		}
 		size = send(sock, dataptr, datalen, 0);
+		sendError = (size < 0) ? errno : 0;
 		DebugLog(@"after retry size: %d", size);
 	}
 	
 	[_lock unlock];
 	
-	if(retries <= 0) {
-		NSLog(@"Unable to send data: %@", self);
+	if(size < datalen) {
+		NSLog(@"Unable to send data: %@ (%s)", self, strerror(sendError));
 		return kCFSocketError;
 	}
 

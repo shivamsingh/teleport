@@ -16,6 +16,17 @@
 #import "TPTCPSecureSocket.h"
 #import "TPMessage.h"
 
+#include <stdatomic.h>
+
+@interface TPNetworkConnection ()
+{
+	dispatch_queue_t _sendQueue;
+	atomic_uint _pendingAsynchronousMessages;
+	atomic_bool _asynchronousSendFailed;
+}
+
+@end
+
 @interface TPNetworkConnection (Internal)
 
 @property (nonatomic, readonly) BOOL _sendPendingMessages;
@@ -38,6 +49,10 @@
 	_msgBuffer = [[NSMutableData alloc] init];
 	
 	_pendingMessages = [[NSMutableArray alloc] init];
+	
+	_sendQueue = dispatch_queue_create("com.abyssoft.teleport.connection.send", DISPATCH_QUEUE_SERIAL);
+	atomic_init(&_pendingAsynchronousMessages, 0);
+	atomic_init(&_asynchronousSendFailed, false);
 	
 	DebugLog(@"init connection %@", self);
 	
@@ -145,7 +160,12 @@
 
 - (BOOL)sendMessage:(TPMessage*)message
 {
-	if([_socket socketState] == TPSocketConnectedState) {
+	if([_socket socketState] == TPSocketConnectedState && atomic_load(&_pendingAsynchronousMessages) > 0) {
+		/* Keep ordering with the messages still queued */
+		[self sendMessageAsynchronously:message];
+		return YES;
+	}
+	else if([_socket socketState] == TPSocketConnectedState) {
 #if DEBUG_GENERAL
 		DebugLog(@"%s %@", __PRETTY_FUNCTION__, message);
 #endif
@@ -163,6 +183,36 @@
 	}
 	else
 		return NO;
+}
+
+- (void)sendMessageAsynchronously:(TPMessage*)message
+{
+	if([_socket socketState] != TPSocketConnectedState) {
+		[self sendMessage:message];
+		return;
+	}
+	
+	TPTCPSocket * socket = _socket;
+	NSData * rawData = [message rawData];
+	
+	atomic_fetch_add(&_pendingAsynchronousMessages, 1);
+	dispatch_async(_sendQueue, ^{
+		/* Once a send failed the stream is broken: drop what's left instead of waiting on each one */
+		BOOL result = !atomic_load(&self->_asynchronousSendFailed) && [socket sendData:rawData];
+		atomic_fetch_sub(&self->_pendingAsynchronousMessages, 1);
+		
+		if(!result && !atomic_exchange(&self->_asynchronousSendFailed, true)) {
+			dispatch_async(dispatch_get_main_queue(), ^{
+				if(self->_delegate && [self->_delegate respondsToSelector:@selector(connectionDisconnected:)])
+					[self->_delegate connectionDisconnected:self];
+			});
+		}
+	});
+}
+
+- (NSUInteger)pendingAsynchronousMessagesCount
+{
+	return atomic_load(&_pendingAsynchronousMessages);
 }
 
 - (BOOL)_sendPendingMessages

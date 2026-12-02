@@ -60,12 +60,20 @@ static CGEventRef eventCallback(CGEventTapProxy proxy, CGEventType type, CGEvent
 	NSLog(@"Callback: %@", [TPEventTapsController _eventNameFromType:type]);
 #endif
 
-	if(type == kCGEventTapDisabledByTimeout) {
-		[self _startGettingsEvents];
+	if(type == kCGEventTapDisabledByTimeout || type == kCGEventTapDisabledByUserInput) {
+		/* The system disabled the tap because it stalled local input. Re-enabling it would
+		   stall input again (or swallow it if control already stopped), so give control back. */
+		NSLog(@"event tap disabled by the system (%@), stopping control", [TPEventTapsController _eventNameFromType:type]);
+		[[self eventsListener] gotEmergencyStopEvent];
+		return event;
 	}
-	else {
-		[self _sendEventToListener:(__bridge id)event];
+	
+	if([self eventsListener] == nil) {
+		/* Not controlling: never swallow local input */
+		return event;
 	}
+	
+	[self _sendEventToListener:(__bridge id)event];
 	
 	return NULL;
 }
