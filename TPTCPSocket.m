@@ -138,6 +138,12 @@ static void _cfsocketCallback(CFSocketRef inCFSocketRef, CFSocketCallBackType in
 			return;
 		}
 		
+		/* Mark control traffic as interactive so Wi-Fi sends it ahead of bulk traffic (best effort) */
+		int serviceType = noDelay ? NET_SERVICE_TYPE_VO : NET_SERVICE_TYPE_BE;
+		if(setsockopt(CFSocketGetNative(_cfSocket), SOL_SOCKET, SO_NET_SERVICE_TYPE, &serviceType, sizeof(serviceType)) < 0) {
+			DebugLog(@"error setting service type");
+		}
+
 		if(noDelay) {
 			socketOptionFlag = IPTOS_LOWDELAY | IPTOS_THROUGHPUT;
 			int result = setsockopt(CFSocketGetNative(_cfSocket), IPPROTO_IP, IP_TOS, &socketOptionFlag, sizeof(socketOptionFlag));

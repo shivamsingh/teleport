@@ -404,6 +404,7 @@ static TPClientController * _defaultClientController = nil;
 	
 	/* Start preventing the Mac to go to sleep */
 	[self _startSleepPrevention];
+	[self setLatencyCritical:YES];
 	
 	_state = TPClientControllingState;
 }
@@ -511,6 +512,7 @@ static TPClientController * _defaultClientController = nil;
 		
 		/* Stop preventing sleep */
 		[self _stopSleepPrevention];
+		[self setLatencyCritical:NO];
 		
 		/* Play sound */
 		if([[TPPreferencesManager sharedPreferencesManager] boolForPref:PLAY_SWITCH_SOUND]) {

@@ -25,6 +25,7 @@ extern NSString * TPDragImageLocationKey;
 	IBOutlet id delegate;
 	TPNetworkConnection * _currentConnection;
 	TPEventsController * _eventsController;
+	id<NSObject> _latencyActivity;
 }
 
 @property (nonatomic, strong) TPNetworkConnection *currentConnection;
@@ -40,6 +41,8 @@ extern NSString * TPDragImageLocationKey;
 
 - (void)stopControl;
 - (void)stopControlWithDisconnect:(BOOL)disconnect;
+
+- (void)setLatencyCritical:(BOOL)latencyCritical;
 
 - (id)optionForRemoteHost:(TPRemoteHost*)remoteHost key:(NSString*)key;
 

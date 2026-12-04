@@ -105,6 +105,19 @@ NSString * TPDragImageLocationKey = @"TPDragImageLocation";
 		[self setCurrentConnection:nil];
 }
 
+- (void)setLatencyCritical:(BOOL)latencyCritical
+{
+	/* teleport is a background app: without this, App Nap throttles its timers and socket
+	   callbacks, which shows up as cursor lag while controlling or being controlled */
+	if(latencyCritical && _latencyActivity == nil) {
+		_latencyActivity = [[NSProcessInfo processInfo] beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep | NSActivityLatencyCritical reason:@"teleport control session"];
+	}
+	else if(!latencyCritical && _latencyActivity != nil) {
+		[[NSProcessInfo processInfo] endActivity:_latencyActivity];
+		_latencyActivity = nil;
+	}
+}
+
 - (id)optionForRemoteHost:(TPRemoteHost*)remoteHost key:(NSString*)key
 {
 	return [remoteHost optionForKey:key];

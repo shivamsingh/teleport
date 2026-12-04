@@ -206,7 +206,8 @@ static TPServerController * _defaultServerController = nil;
 #endif
 
 	_state = TPServerControlledState;
-	
+	[self setLatencyCritical:YES];
+
 	TPRemoteHost * host = [[self currentConnection] connectedHost];
 	
 	/* Update status menu */
@@ -301,7 +302,8 @@ static TPServerController * _defaultServerController = nil;
 	
 	if(_state == TPServerControlledState) {
 		_state = TPServerSharedState;
-		
+		[self setLatencyCritical:NO];
+
 		if([[TPPreferencesManager sharedPreferencesManager] boolForPref:WRAP_ON_STOP_CONTROL])
 			[[self eventsController] warpMouseToCenter];
 		
