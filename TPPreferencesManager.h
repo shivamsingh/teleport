@@ -38,6 +38,7 @@
 #define SHOW_SWITCH_ANIMATION @"showSwitchAnimation"
 #define DOUBLE_TAP_INTERVAL @"doubleTapInterval"
 #define SHOW_TEXTUAL_STATUS @"showTextualStatus"
+#define HIDE_STATUS_ITEM @"hideStatusItem"
 #define TIGER_BEHAVIOR @"tigerBehavior"
 #define ADD_TO_LOGIN_ITEMS @"addToLoginItems"
 #define DISCONNECT_ON_NETWORK_CONFIG_CHANGE @"disconnectOnNetworkConfigChange"

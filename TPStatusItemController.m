@@ -38,7 +38,7 @@ static TPStatusItemController * _defaultController = nil;
 	
 	_statusItem = nil;
 	
-	self.showStatusItem = YES;
+	[self bind:@"showStatusItem" toObject:[TPPreferencesManager sharedPreferencesManager] withKeyPath:HIDE_STATUS_ITEM options:@{NSValueTransformerNameBindingOption: NSNegateBooleanTransformerName}];
 	
 	return self;
 }

@@ -137,6 +137,7 @@ static TPPreferencesManager * _sharedPreferencesManager = nil;
 												   AUTOCHECK_VERSION: @YES,
 												   /* Secret stuff */
 												   HIDE_CONTROL_BEZEL: @NO,
+												   HIDE_STATUS_ITEM: @NO,
 												   @"visibleBorders": @NO,
 												   INHIBITION_PERIOD: @0.2f,
 												   SYNC_FIND_PASTEBOARD: @NO,
