@@ -8,7 +8,12 @@
 
 #import <Cocoa/Cocoa.h>
 
+#include <signal.h>
+
 int main(int argc, const char *argv[])
 {
+	/* Writing to a socket the peer already closed must fail with EPIPE, not kill the app */
+	signal(SIGPIPE, SIG_IGN);
+
 	return NSApplicationMain(argc, argv);
 }

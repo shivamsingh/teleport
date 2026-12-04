@@ -16,6 +16,8 @@
 
 #define DEBUG_EVENTTAP 0
 #define MAX_STRING 20
+#define MAX_TAP_DISABLES 3
+#define TAP_DISABLE_WINDOW 5.0
 
 void CGSSetConnectionProperty(int, int, CFStringRef, CFBooleanRef);
 int _CGSDefaultConnection();
@@ -61,10 +63,32 @@ static CGEventRef eventCallback(CGEventTapProxy proxy, CGEventType type, CGEvent
 #endif
 
 	if(type == kCGEventTapDisabledByTimeout || type == kCGEventTapDisabledByUserInput) {
-		/* The system disabled the tap because it stalled local input. Re-enabling it would
-		   stall input again (or swallow it if control already stopped), so give control back. */
-		NSLog(@"event tap disabled by the system (%@), stopping control", [TPEventTapsController _eventNameFromType:type]);
-		[[self eventsListener] gotEmergencyStopEvent];
+		if([self eventsListener] == nil) {
+			/* Not controlling: leave the tap disabled */
+			return event;
+		}
+
+		/* The system also disables the tap when the main thread is briefly busy (e.g. while
+		   control is starting), so re-enable it. Only give control back if it keeps happening,
+		   which means local input really is stalled. */
+		static CFAbsoluteTime firstDisableTime = 0;
+		static int disableCount = 0;
+		CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+		if(now - firstDisableTime > TAP_DISABLE_WINDOW) {
+			firstDisableTime = now;
+			disableCount = 0;
+		}
+		disableCount++;
+
+		if(disableCount > MAX_TAP_DISABLES) {
+			NSLog(@"event tap disabled by the system %d times in %.0fs, stopping control", disableCount, TAP_DISABLE_WINDOW);
+			disableCount = 0;
+			[[self eventsListener] gotEmergencyStopEvent];
+		}
+		else {
+			NSLog(@"event tap disabled by the system (type %d), re-enabling", type);
+			[self _startGettingsEvents];
+		}
 		return event;
 	}
 	
