@@ -20,6 +20,12 @@
 	<string>tlpt</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_teleport._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>teleport finds and connects to your other Macs on the local network to share the mouse and keyboard.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
