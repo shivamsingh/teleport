@@ -274,7 +274,9 @@ static TPConnectionsManager * _connectionsManager = nil;
 	NSString * remoteAddress = [tcpSocket remoteAddress];
 	TPRemoteHost * remoteHost = [[TPHostsManager defaultManager] hostWithAddress:remoteAddress];
 	if(remoteHost == nil) {
-		BOOL encryptionActive = [[TPPreferencesManager sharedPreferencesManager] boolForPref:ENABLED_ENCRYPTION];
+		/* Match what we advertise: the pref alone isn't enough without an identity, and a client
+		   only encrypts when we advertise the capability */
+		BOOL encryptionActive = [[TPLocalHost localHost] hasCapability:TPHostEncryptionCapability];
 		NSLog(@"could not determine which host has IP %@, will%s use encryption as it is configured so locally", remoteAddress, encryptionActive ? "" : " NOT");
 		return encryptionActive; // encrypted by default, if encryption is enabled locally
 	}
