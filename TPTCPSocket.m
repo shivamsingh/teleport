@@ -18,6 +18,7 @@
 
 #define CONNECTION_TIMEOUT 5.0
 #define SEND_TIMEOUT 2.0
+#define CONTROL_SEND_BUFFER_SIZE 16384
 
 static void _cfsocketCallback(CFSocketRef inCFSocketRef, CFSocketCallBackType inType, CFDataRef inAddress, const void* inData, void* inContext);
 
@@ -145,6 +146,13 @@ static void _cfsocketCallback(CFSocketRef inCFSocketRef, CFSocketCallBackType in
 		}
 
 		if(noDelay) {
+			/* Keep little unsent data in the kernel: on a slow link it would otherwise hold seconds of
+			   stale mouse moves, while waiting in the connection's queue lets them be merged */
+			int sendBufferSize = CONTROL_SEND_BUFFER_SIZE;
+			if(setsockopt(CFSocketGetNative(_cfSocket), SOL_SOCKET, SO_SNDBUF, &sendBufferSize, sizeof(sendBufferSize)) < 0) {
+				DebugLog(@"error setting send buffer");
+			}
+
 			socketOptionFlag = IPTOS_LOWDELAY | IPTOS_THROUGHPUT;
 			int result = setsockopt(CFSocketGetNative(_cfSocket), IPPROTO_IP, IP_TOS, &socketOptionFlag, sizeof(socketOptionFlag));
 			if(result < 0) {

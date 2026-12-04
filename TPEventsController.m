@@ -91,6 +91,11 @@
 
 }
 
+- (void)flushCoalescedEvents
+{
+	// overloaded
+}
+
 - (id<TPEventsListener>)eventsListener
 {
 	return _eventsListener;

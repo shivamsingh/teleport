@@ -19,6 +19,10 @@
 - (void)gotEmergencyStopEvent;
 - (BOOL)shouldStopWithEvent:(NSEvent*)event;
 
+@optional
+/* When YES, mouse moves are merged until flushCoalescedEvents is called */
+- (BOOL)shouldCoalesceMouseEvents;
+
 @end
 
 @interface TPEventsController : NSObject
@@ -37,6 +41,7 @@
 - (void)startGettingEventsForListener:(id<TPEventsListener>)eventsListener onScreen:(NSScreen*)screen;
 - (void)stopGettingEvents;
 - (void)cleanupGettingEvents;
+- (void)flushCoalescedEvents;
 @property (nonatomic, readonly, strong) id<TPEventsListener> eventsListener;
 
 - (void)startPostingEvents;

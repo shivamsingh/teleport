@@ -23,6 +23,7 @@
 	dispatch_queue_t _sendQueue;
 	atomic_uint _pendingAsynchronousMessages;
 	atomic_bool _asynchronousSendFailed;
+	atomic_bool _notifyWhenDrained;
 }
 
 @end
@@ -53,7 +54,8 @@
 	_sendQueue = dispatch_queue_create("com.abyssoft.teleport.connection.send", DISPATCH_QUEUE_SERIAL);
 	atomic_init(&_pendingAsynchronousMessages, 0);
 	atomic_init(&_asynchronousSendFailed, false);
-	
+	atomic_init(&_notifyWhenDrained, false);
+
 	DebugLog(@"init connection %@", self);
 	
 	return self;
@@ -199,12 +201,18 @@
 	dispatch_async(_sendQueue, ^{
 		/* Once a send failed the stream is broken: drop what's left instead of waiting on each one */
 		BOOL result = !atomic_load(&self->_asynchronousSendFailed) && [socket sendData:rawData];
-		atomic_fetch_sub(&self->_pendingAsynchronousMessages, 1);
-		
+		BOOL drained = (atomic_fetch_sub(&self->_pendingAsynchronousMessages, 1) == 1);
+
 		if(!result && !atomic_exchange(&self->_asynchronousSendFailed, true)) {
 			dispatch_async(dispatch_get_main_queue(), ^{
 				if(self->_delegate && [self->_delegate respondsToSelector:@selector(connectionDisconnected:)])
 					[self->_delegate connectionDisconnected:self];
+			});
+		}
+		else if(result && drained && atomic_exchange(&self->_notifyWhenDrained, false)) {
+			dispatch_async(dispatch_get_main_queue(), ^{
+				if(self->_delegate && [self->_delegate respondsToSelector:@selector(connectionDidDrainAsynchronousMessages:)])
+					[self->_delegate connectionDidDrainAsynchronousMessages:self];
 			});
 		}
 	});
@@ -213,6 +221,19 @@
 - (NSUInteger)pendingAsynchronousMessagesCount
 {
 	return atomic_load(&_pendingAsynchronousMessages);
+}
+
+- (BOOL)notifyWhenAsynchronousMessagesDrained
+{
+	atomic_store(&_notifyWhenDrained, true);
+
+	/* The queue may have drained before seeing the request */
+	if(atomic_load(&_pendingAsynchronousMessages) == 0) {
+		atomic_store(&_notifyWhenDrained, false);
+		return NO;
+	}
+
+	return YES;
 }
 
 - (BOOL)_sendPendingMessages

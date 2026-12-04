@@ -182,10 +182,56 @@ static CGEventRef eventCallback(CGEventTapProxy proxy, CGEventType type, CGEvent
 	}
 }
 
+static BOOL _isMouseMoveEventType(CGEventType type)
+{
+	return (type == kCGEventMouseMoved) || (type == kCGEventLeftMouseDragged) || (type == kCGEventRightMouseDragged) || (type == kCGEventOtherMouseDragged);
+}
+
 - (void)_sendEventToListener:(id)event
 {
-	if(CGEventTapIsEnabled(_eventPort)) {
-		[super _sendEventToListener:event];
+	if(!CGEventTapIsEnabled(_eventPort)) {
+		return;
+	}
+
+	/* On a slow link, merge mouse moves while earlier events wait to go out instead of
+	   queuing every stale position behind them */
+	id<TPEventsListener> eventsListener = [self eventsListener];
+	if(_isMouseMoveEventType(CGEventGetType((__bridge CGEventRef)event)) &&
+	   [eventsListener respondsToSelector:@selector(shouldCoalesceMouseEvents)] &&
+	   [eventsListener shouldCoalesceMouseEvents]) {
+		[self _coalesceMouseEvent:(__bridge CGEventRef)event];
+		return;
+	}
+
+	/* Keep ordering with the merged moves */
+	[self flushCoalescedEvents];
+	[super _sendEventToListener:event];
+}
+
+- (void)_coalesceMouseEvent:(CGEventRef)event
+{
+	CGEventRef coalescedEvent = CGEventCreateCopy(event);
+
+	if(_coalescedMouseEvent != NULL && CGEventGetType(_coalescedMouseEvent) == CGEventGetType(event)) {
+		/* Keep the latest event, carrying the motion of the ones it replaces */
+		CGEventSetIntegerValueField(coalescedEvent, kCGMouseEventDeltaX, CGEventGetIntegerValueField(_coalescedMouseEvent, kCGMouseEventDeltaX) + CGEventGetIntegerValueField(event, kCGMouseEventDeltaX));
+		CGEventSetIntegerValueField(coalescedEvent, kCGMouseEventDeltaY, CGEventGetIntegerValueField(_coalescedMouseEvent, kCGMouseEventDeltaY) + CGEventGetIntegerValueField(event, kCGMouseEventDeltaY));
+		CFRelease(_coalescedMouseEvent);
+	}
+	else {
+		[self flushCoalescedEvents];
+	}
+
+	_coalescedMouseEvent = coalescedEvent;
+}
+
+- (void)flushCoalescedEvents
+{
+	if(_coalescedMouseEvent != NULL) {
+		CGEventRef event = _coalescedMouseEvent;
+		_coalescedMouseEvent = NULL;
+		[super _sendEventToListener:(__bridge id)event];
+		CFRelease(event);
 	}
 }
 
@@ -201,7 +247,12 @@ static CGEventRef eventCallback(CGEventTapProxy proxy, CGEventType type, CGEvent
 	if(_eventPort != NULL) {
 		CGEventTapEnable(_eventPort, false);
 	}
-	
+
+	if(_coalescedMouseEvent != NULL) {
+		CFRelease(_coalescedMouseEvent);
+		_coalescedMouseEvent = NULL;
+	}
+
 	[(TPMainController*)[NSApp delegate] leaveFrontmost];
 }
 

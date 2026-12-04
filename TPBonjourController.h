@@ -15,6 +15,7 @@
 	NSNetServiceBrowser * _browseService;
 	NSMutableDictionary * _browsers;
 	NSMutableSet *_services;
+	NSCountedSet * _serviceNameCounts;
 	NSMutableDictionary * _namesToIdentifiersDict;
 }
 

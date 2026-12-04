@@ -14,6 +14,7 @@
 {
 	CFMachPortRef _eventPort;
 	CGEventSourceRef _eventSource;
+	CGEventRef _coalescedMouseEvent;
 }
 
 @end

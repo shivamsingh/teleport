@@ -23,6 +23,7 @@
 
 #define SHOW_LOCALHOST DEBUG_BUILD
 #define RESOLVE_TIMEOUT 10.0
+#define REMOVE_DELAY 3.0
 
 #define TXT_VERSION 1
 
@@ -88,7 +89,8 @@ static TPBonjourController * _defaultBonjourController = nil;
 	_browseService = nil;
 	_browsers = [[NSMutableDictionary alloc] init];
 	_services = [[NSMutableSet alloc] init];
-	
+	_serviceNameCounts = [[NSCountedSet alloc] init];
+
 	_namesToIdentifiersDict = [[NSMutableDictionary alloc] init];
 	
 	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateTXTRecordOfPublishService) name:TPHostDidUpdateNotification object:[TPLocalHost localHost]];
@@ -228,9 +230,11 @@ static TPBonjourController * _defaultBonjourController = nil;
 - (void)netServiceBrowser:(NSNetServiceBrowser *)browser didFindService:(NSNetService *)service moreComing:(BOOL)moreComing
 {
 	[_services addObject:service];
-	
+	[_serviceNameCounts addObject:[service name]];
+	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_removeServiceNamed:) object:[service name]];
+
 	[service setDelegate:self];
-	
+
 	DebugLog(@"did find service: %@", service);
 
 	if([service respondsToSelector:@selector(resolveWithTimeout:)])
@@ -241,14 +245,32 @@ static TPBonjourController * _defaultBonjourController = nil;
 
 - (void)netServiceBrowser:(NSNetServiceBrowser *)browser didRemoveService:(NSNetService *)service moreComing:(BOOL)moreComing
 {
-	NSString * identifier = _namesToIdentifiersDict[[service name]];
+	NSString * name = [service name];
+
+	[_services removeObject:service];
+	[_serviceNameCounts removeObject:name];
+
+	/* A host is reported once per interface and domain, and on a flaky network one of them often
+	   vanishes and comes right back: only drop the host once all of them have been gone for a while,
+	   so a control session in progress isn't cut short */
+	if([_serviceNameCounts countForObject:name] == 0) {
+		DebugLog(@"service %@ disappeared, removing host in %.0fs unless it comes back", name, REMOVE_DELAY);
+		[self performSelector:@selector(_removeServiceNamed:) withObject:name afterDelay:REMOVE_DELAY];
+	}
+}
+
+- (void)_removeServiceNamed:(NSString*)name
+{
+	if([_serviceNameCounts countForObject:name] > 0)
+		return;
+
+	NSString * identifier = _namesToIdentifiersDict[name];
 	TPRemoteHost * remoteHost = [[TPHostsManager defaultManager] hostWithIdentifier:identifier];
-	
+
 	if(remoteHost != nil)
 		[[TPHostsManager defaultManager] removeBonjourHost:remoteHost];
 
-	[_namesToIdentifiersDict removeObjectForKey:[service name]];
-	[_services removeObject:service];
+	[_namesToIdentifiersDict removeObjectForKey:name];
 }
 
 - (BOOL)_updateHost:(TPRemoteHost*)host withRecordDict:(NSDictionary*)recordDict

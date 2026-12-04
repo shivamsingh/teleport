@@ -606,6 +606,20 @@ void TPSleepCallback(void * refCon, io_service_t service, natural_t messageType,
 	[connection sendMessageAsynchronously:[TPMessage messageWithType:TPEventMsgType andData:eventData]];
 }
 
+- (BOOL)shouldCoalesceMouseEvents
+{
+	/* Merge while earlier events are still waiting to go out; flushed once they're sent */
+	TPNetworkConnection * connection = [self currentConnection];
+	return ([connection pendingAsynchronousMessagesCount] > 0) && [connection notifyWhenAsynchronousMessagesDrained];
+}
+
+- (void)connectionDidDrainAsynchronousMessages:(TPNetworkConnection*)connection
+{
+	if(connection == [self currentConnection] && _state == TPClientControllingState) {
+		[[self eventsController] flushCoalescedEvents];
+	}
+}
+
 - (void)gotEmergencyStopEvent
 {
 	[self stopControl];

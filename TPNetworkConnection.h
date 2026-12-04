@@ -48,11 +48,16 @@
 - (void)sendMessageAsynchronously:(TPMessage*)message;
 @property (nonatomic, readonly) NSUInteger pendingAsynchronousMessagesCount;
 
+/* Asks for connectionDidDrainAsynchronousMessages: once the pending messages are sent.
+   Returns NO, and won't notify, if nothing is pending anymore */
+- (BOOL)notifyWhenAsynchronousMessagesDrained;
+
 @end
 
 @interface NSObject (TPNetworkConnection_delegate)
 
 - (void)connectionDisconnected:(TPNetworkConnection*)connection;
+- (void)connectionDidDrainAsynchronousMessages:(TPNetworkConnection*)connection;
 - (void)connection:(TPNetworkConnection*)connection receivedMessage:(TPMessage*)message;
 
 @end
