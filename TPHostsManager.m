@@ -73,6 +73,11 @@ static TPHostsManager * _defaultHostsManager = nil;
 			TPRemoteHost * newHost;
 			
 			while((newHost = [newHostsEnum nextObject])) {
+				if([newHost isEqual:[TPLocalHost localHost]]) {
+					/* Drop a self-pairing saved by older versions */
+					continue;
+				}
+
 				TPHostState state = [newHost hostState];
 				
 				switch(state) {
@@ -187,6 +192,11 @@ static TPHostsManager * _defaultHostsManager = nil;
 
 - (void)addBonjourHost:(TPRemoteHost*)bonjourHost
 {
+	if([bonjourHost isEqual:[TPLocalHost localHost]]) {
+		/* Our own advertisement: never list this Mac as a remote host */
+		return;
+	}
+
 	TPRemoteHost * knownHost = [self hostWithIdentifier:[bonjourHost identifier]];
 	BOOL shouldNotify = YES;
 	
